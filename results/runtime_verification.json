@@ -1,11 +1,94 @@
 {
-  "url": "http://127.0.0.1:8011/ask",
-  "question": "What are the total bootcamp fees?",
-  "status_code": 200,
-  "response": {
-    "answer": "Total Fees: R 29,950",
-    "source": "Page 16"
-  },
-  "elapsed_seconds": 1139.05,
-  "real_model": true
+  "verified_at_utc": "2026-11-27T23:49:48.123207+00:00",
+  "n8n_version": "1.116.2",
+  "model": "Qwen2.5-3B-Instruct Q4_K_M",
+  "cases": [
+    {
+      "case": "api_invalid",
+      "question": "",
+      "http_status": 422,
+      "response": {
+        "detail": [
+          {
+            "type": "string_too_short",
+            "loc": [
+              "body",
+              "question"
+            ],
+            "msg": "String should have at least 1 character",
+            "input": "",
+            "ctx": {
+              "min_length": 1
+            }
+          }
+        ]
+      },
+      "elapsed_seconds": 0.05,
+      "passed": true
+    },
+    {
+      "case": "n8n_invalid",
+      "question": "",
+      "http_status": 422,
+      "response": {
+        "detail": [
+          {
+            "type": "string_too_short",
+            "loc": [
+              "body",
+              "question"
+            ],
+            "msg": "String should have at least 1 character",
+            "input": "",
+            "ctx": {
+              "min_length": 1
+            }
+          }
+        ]
+      },
+      "elapsed_seconds": 0.14,
+      "passed": true
+    },
+    {
+      "case": "n8n_unknown",
+      "question": "What is the capital of Japan?",
+      "http_status": 200,
+      "response": {
+        "answer": "I could not find that information in the available knowledge base.",
+        "source": null
+      },
+      "elapsed_seconds": 7.01,
+      "passed": true
+    },
+    {
+      "case": "api_handbook",
+      "question": "According to the student handbook, what are the total bootcamp fees?",
+      "http_status": 200,
+      "response": {
+        "answer": "Total Fees: R 29,950",
+        "source": "Student Handbook - Page 16"
+      },
+      "elapsed_seconds": 15.59,
+      "passed": true
+    },
+    {
+      "case": "n8n_website",
+      "question": "What email address can I use to contact Zaio?",
+      "http_status": 200,
+      "response": {
+        "answer": "hello@zaio.io",
+        "source": "https://www.zaio.io/contact"
+      },
+      "elapsed_seconds": 9.46,
+      "passed": true
+    },
+    {
+      "case": "n8n_api_unavailable",
+      "http_status": 503,
+      "response": {
+        "detail": "RAG API could not be reached. Check the server and API URL."
+      },
+      "passed": true
+    }
+  ]
 }

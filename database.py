@@ -44,8 +44,13 @@ class KnowledgeBase:
         self.manifest = manifest
 
     @classmethod
-    def build(cls, pdf: Path, directory: Path, backend='semantic'):
+    def build(cls, pdf: Path, directory: Path, backend='semantic', website_pages=None):
         chunks = extract_chunks(pdf)
+        if website_pages is not None:
+            from read_website import website_chunks
+            chunks.extend(website_chunks(website_pages))
+        if len({c.id for c in chunks}) != len(chunks):
+            raise ValueError('Chunk IDs must be unique.')
         # Lightweight, reproducible lexical embeddings, with no model download.
         # These are TF-IDF vectors, not pretrained neural semantic embeddings.
         lexical = FeatureUnion([
@@ -64,10 +69,15 @@ class KnowledgeBase:
         faiss.normalize_L2(vectors)
         index = faiss.IndexFlatIP(vectors.shape[1])
         index.add(vectors)
-        manifest = {'schema': 2, 'embedding': model_name if backend == 'semantic' else 'TF-IDF word and character n-grams',
+        manifest = {'schema': 3, 'embedding': model_name if backend == 'semantic' else 'TF-IDF word and character n-grams',
                     'embedding_backend': backend,
                     'pdf_sha256': hashlib.sha256(pdf.read_bytes()).hexdigest(),
                     'chunks': len(chunks), 'dimension': index.d,
+                    'sources': {name: sum(c.source == name for c in chunks)
+                                for name in sorted({c.source for c in chunks})},
+                    'website_pages': len(website_pages or []),
+                    'website_sha256': hashlib.sha256(json.dumps(website_pages or [],
+                        sort_keys=True).encode()).hexdigest(),
                     'page_numbering': '1-based physical PDF pages'}
         directory.mkdir(parents=True, exist_ok=True)
         if backend == 'tfidf':
@@ -103,6 +113,10 @@ class KnowledgeBase:
         scores, ids = self.index.search(vector, min(top_k, len(self.chunks)))
         hits = [(self.chunks[int(i)], float(score))
                 for i, score in zip(ids[0], scores[0]) if i >= 0 and score >= min_score]
+        if 'handbook' in question.lower():
+            hits = [(c, s) for c, s in hits if c.source == 'Handbook']
+        elif 'website' in question.lower():
+            hits = [(c, s) for c, s in hits if c.source == 'Website']
         if self.manifest.get('embedding_backend') == 'semantic' and hits:
             def terms(text):
                 words = set(re.findall(r'[a-z]{3,}', text.lower())) - ENGLISH_STOP_WORDS
@@ -113,5 +127,11 @@ class KnowledgeBase:
             # adjacent topics (e.g. class hours when asked for tutor hours).
             best = max(coverage)
             if best:
-                hits = [hit for hit, count in zip(hits, coverage) if count == best]
+                # A nearby chunk on the same page can supply the course name
+                # that a detailed FAQ extract omits. Preserve that context.
+                best_sources = {c.citation for (c, _), count in zip(hits, coverage)
+                                if count == best}
+                hits = [hit for hit, count in zip(hits, coverage)
+                        if count == best or (hit[0].citation in best_sources
+                                             and count >= max(1, best - 1))]
         return hits

@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 data/index/
 data/*.pdf
+data/website/
+models/

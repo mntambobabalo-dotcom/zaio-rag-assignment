@@ -11,7 +11,7 @@ VALID = {'found': True, 'answer': 'R 29,950',
 
 def test_validated_source():
     assert validate_answer(VALID, [CHUNK]) == {
-        'answer': 'R 29,950', 'source': 'Page 16'}
+        'answer': 'R 29,950', 'source': 'Student Handbook - Page 16'}
 
 
 @pytest.mark.parametrize('evidence', [[], [{'chunk_id': 'p99-c0', 'quote': 'Total Fees: R 29,950.'}],
@@ -33,7 +33,7 @@ def test_real_quote_does_not_authorize_an_invented_answer():
 
 def test_direct_extractive_answer():
     result = validate_answer({'found': True, 'answer': 'R 29,950', 'chunk_id': CHUNK.id}, [CHUNK])
-    assert result == {'answer': 'R 29,950', 'source': 'Page 16'}
+    assert result == {'answer': 'R 29,950', 'source': 'Student Handbook - Page 16'}
 
 
 def test_extract_retains_schedule_conditions():
@@ -54,7 +54,7 @@ def test_multiple_sources_only_used_pages():
     other = Chunk('p17-c0', 17, 'The financing partner will contact you within 24 hours.')
     result = validate_answer({**VALID, 'evidence': VALID['evidence'] + [
         {'chunk_id': other.id, 'quote': other.text}]}, [CHUNK, other, Chunk('unused', 22, 'Unused')])
-    assert result['source'] == 'Page 16; Page 17'
+    assert result['source'] == 'Student Handbook - Page 16; Student Handbook - Page 17'
 
 
 def mock_client(monkeypatch, handler):
@@ -73,7 +73,7 @@ def test_ollama_transport_contract(monkeypatch):
         return httpx.Response(200, json={'message': {'content': json.dumps(VALID)}})
     mock_client(monkeypatch, handler)
     assert LLM(provider='ollama', base_url='http://localhost:11434').generate(
-        'What are the fees?', [CHUNK])['source'] == 'Page 16'
+        'What are the fees?', [CHUNK])['source'] == 'Student Handbook - Page 16'
 
 
 def test_compatible_transport_contract(monkeypatch):
@@ -84,7 +84,7 @@ def test_compatible_transport_contract(monkeypatch):
     mock_client(monkeypatch, handler)
     result = LLM(provider='compatible', base_url='https://example.test/v1',
                  model='test', api_key='test-key').generate('Fees?', [CHUNK])
-    assert result['source'] == 'Page 16'
+    assert result['source'] == 'Student Handbook - Page 16'
 
 
 def test_provider_error_is_not_a_fake_answer(monkeypatch):

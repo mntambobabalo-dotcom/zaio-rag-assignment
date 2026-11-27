@@ -53,8 +53,8 @@ def get_assistant():
     return Assistant(kb, LLM(), float(score) if score else None)
 
 
-app = FastAPI(title='ZAIO Student Handbook Assistant', version='1.0.0',
-              description='Page-cited answers from the March 2026 student handbook.')
+app = FastAPI(title='ZAIO Knowledge Assistant', version='2.0.0',
+              description='Answers from the March 2026 handbook and crawled ZAIO website.')
 
 
 @app.get('/health')
@@ -66,6 +66,7 @@ def health():
 def ready():
     assistant = get_assistant()
     return {'status': 'ready', 'chunks': len(assistant.knowledge.chunks),
+            'sources': assistant.knowledge.manifest.get('sources', {}),
             'llm_verified': False,
             'note': 'Index loaded. LLM connectivity is verified only by a successful supported /ask request.'}
 

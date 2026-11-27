@@ -5,8 +5,14 @@ import re
 @dataclass(frozen=True)
 class Chunk:
     id: str
-    page: int
+    page: int | None
     text: str
+    source: str = 'Handbook'
+    url: str | None = None
+
+    @property
+    def citation(self):
+        return self.url if self.source == 'Website' else f'Student Handbook - Page {self.page}'
 
 
 def clean_text(text: str) -> str:

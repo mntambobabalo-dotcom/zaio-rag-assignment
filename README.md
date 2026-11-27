@@ -1,194 +1,165 @@
-# Student handbook assistant
+# ZAIO Knowledge Assistant
 
-A Python API that answers questions using the ZAIO student handbook. It extracts
-PDF text, creates embeddings, saves them in FAISS, and uses an LLM to select an
-answer with a page reference. If the information is missing, it returns a refusal.
+This extends the previous Student Handbook RAG practical. The assistant searches
+the March 2026 handbook and a crawl of the public ZAIO website in one FAISS index.
+It returns an extract from the retrieved text, with a handbook page or website URL.
+If the information is missing, the response is:
+
+> I could not find that information in the available knowledge base.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `main.py` | FastAPI app and `/ask` endpoint |
-| `read_pdf.py` | PDF extraction and text chunks |
-| `database.py` | Embeddings, FAISS storage and retrieval |
-| `ai.py` | Model calls and answer/source validation |
-| `load_data.py` | Build the handbook index |
-| `setup_models.py` | Download models explicitly |
-| `check_answers.py` | Run the question list and save results |
-| `tests/` | Automated tests |
-| `questions.json` | Supported and unsupported test questions |
-| `results/` | Recorded question/source/answer results |
+| `read_pdf.py` | Extract PDF text, preserve staff cards and create overlapping chunks |
+| `read_website.py` | Crawl ZAIO pages, remove boilerplate, save cleaned content and URLs |
+| `database.py` | Embed both sources, save and search the shared FAISS index |
+| `ai.py` | Call the language model and validate its selected answer and source |
+| `load_data.py` | Build the combined index |
+| `main.py` | FastAPI app, `POST /ask`, health and readiness endpoints |
+| `setup_models.py` | Explicitly download the embedding and local chat models |
+| `check_answers.py` | Run the question list and record source/answer results |
+| `questions.json` | Handbook, website, unknown and instruction-override questions |
+| `tests/` | Unit and integration tests |
+| `results/` | Recorded unit tests, real answers and runtime checks |
+| `workflow/` | n8n workflow export and import instructions |
 
-## Before starting
+## Setup on Windows
 
-Use **Python 3.12**. Extract this ZIP and open the `rag_assignment` folder in VS
-Code. Select **Terminal > New Terminal**. These commands are for Windows
-PowerShell, and must run inside the folder containing `main.py`.
-
-A virtual environment keeps this project's packages separate. Commands below use
-its Python directly, so activating it or changing PowerShell execution policy is
-not necessary.
-
-If you see `ModuleNotFoundError: No module named 'fastapi'`, install the application
-dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
-Then start the API with `.\.venv\Scripts\python.exe -m uvicorn main:app --reload`.
-In VS Code, use **Python: Select Interpreter** and choose
-`.venv\Scripts\python.exe` so editor runs use the same installed packages.
-
-## 1. Quick tests — start here
-
-These check answer validation and provider request handling. They use controlled
-responses and do not download or call a chat model.
+Use Python 3.12. Open the folder containing `main.py` in VS Code, then open a
+PowerShell terminal. Keep any existing `.env` and handbook from your previous
+assignment. Create a virtual environment only if the project does not have one.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install pytest==9.2.0 httpx==0.28.1
-.\.venv\Scripts\python.exe -m pytest tests/test_ai.py -q
-```
-
-Expected: **19 passed**. A green dot means a check passed. `FAILED` means a check
-failed; read the error underneath it. The `-q` option keeps the output short.
-Use `-v` instead to see every test name.
-
-## 2. Full automated tests
-
-Install the application dependencies and download the smaller embedding model.
-This uses more data, particularly if PyTorch is not already installed. Use Wi-Fi.
-The large chat model is not required for these tests.
-
-```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe setup_models.py --embeddings-only
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
 ```
 
-The full suite contains **55 checks**. It tests PDF reading, chunks, embedding
-retrieval, index loading, API input validation, provider failures and answer
-validation. The handbook is already at `data/handbook.pdf`. Fixtures build test
-indexes in temporary folders; you do not need to run `load_data.py` first.
-
-These tests include model test doubles. Passing them checks the code; it does not
-mean every possible generated answer will be correct.
-
-## 3. Run the actual assistant
-
-The default local model is Qwen2.5-3B-Instruct Q4_K_M. Its first-time download is
-about 2.1 GB, plus the embedding model. Model weights are not included in this ZIP.
-Use Wi-Fi and preferably a computer with at least 8 GB RAM.
+For a new clone, copy `.env.example` to `.env`. Do not overwrite a working `.env`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
 Copy-Item .env.example .env
+```
+
+Put your authorised March 2026 Student Handbook at `data/handbook.pdf`. Create
+`data` if needed. The private handbook, real `.env`, model weights and generated
+indexes are excluded from Git and the submission ZIP.
+
+Download the models explicitly. The default local chat model is
+Qwen2.5-3B-Instruct Q4_K_M (about 2.1 GB), plus MiniLM embeddings. It runs on CPU.
+Use Wi-Fi and allow sufficient disk space and RAM. Local inference can be slow.
+
+```powershell
 .\.venv\Scripts\python.exe setup_models.py
+```
+
+On Windows Python 3.12 x64, `requirements-local.txt` uses the portable runtime from
+the previous practical. Other systems use llama-cpp-python; if a compatible wheel
+is unavailable, C++ build tools may be needed. The embedding model remains
+`sentence-transformers/all-MiniLM-L6-v2`.
+
+## Collect and index both sources
+
+```powershell
+.\.venv\Scripts\python.exe read_website.py --max-pages 8
 .\.venv\Scripts\python.exe load_data.py
+```
+
+The crawler checks robots.txt, stays on `www.zaio.io`, removes scripts, navigation,
+headers and footers, and saves a timestamped snapshot at `data/website/pages.json`.
+It follows discovered links, prioritising programme, bootcamp, about and contact
+pages. Eight pages is a bounded sample, not the whole website. Increase the page
+limit up to 50 to broaden coverage. Refresh the crawl and rebuild when content changes.
+If the site serves an empty JavaScript shell, use the rendered option:
+
+```powershell
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe read_website.py --max-pages 8 --render
+.\.venv\Scripts\python.exe load_data.py
+```
+
+The normal HTTP crawl is enough for the pages used in the recorded run. The
+rendered option uses Playwright and requires its separate browser installation.
+The crawler records page failures in the snapshot. Review them before indexing.
+A network or robots.txt failure stops the crawl rather than silently inventing content.
+
+PDF chunks retain 1-based physical page numbers. Website chunks retain their URL
+and page title. Both use 150-word windows with 35-word overlap (website titles are
+added after splitting). All vectors use the same encoder and are added to one
+384-dimensional FAISS inner-product index after L2 normalisation.
+
+## Run the API
+
+```powershell
 .\.venv\Scripts\python.exe -m uvicorn main:app --reload
 ```
 
-The local model package can require C++ build tools if a compatible wheel is not
-available for your computer. Installation errors happen before the application
-runs; keep the exact error text when troubleshooting.
-
-On Windows x64 with Python 3.12, `requirements-local.txt` selects a prebuilt
-runtime with automatic CPU backend selection, including CPUs without AVX.
-The wheel is about 177 MB and runs locally on the CPU; the model is a separate
-download. To repair the runtime without changing `.env` or rebuilding the index:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
-```
-
-If `/ask` returns 503, the server terminal logs the underlying exception.
-`LocalEntryNotFoundError` means the configured model is absent from the local
-cache: run `setup_models.py` to finish the explicit download (about 2.1 GB for
-the default Qwen model). `No module named 'llama_cpp'` means the local runtime
-needs the installation command above. Windows error `0xc000001d` during
-`llama_backend_init()` indicates an illegal CPU instruction; the portable Windows
-wheel pinned above fixes the failure observed on this machine. Stop and restart
-the API after installing it so the previous native DLLs are unloaded.
-Keep your existing `.env` and index when repairing these setup problems.
-
-The local runtime uses a 4,096-token context and 128-token batches to reduce
-memory pressure. On 1 November 2026, a real HTTP request using the existing index
-and Qwen model returned `200`, `Total Fees: R 29,950`, and `Page 16`.
-The cold request took 1,139 seconds on this machine with no AVX support and very
-little free RAM; local inference can therefore be slow even after setup succeeds.
-The recorded response is in `results/runtime_verification.json`.
-
-Leave this terminal running. Open **http://127.0.0.1:8000/docs** in your browser.
-Expand **POST /ask**, select **Try it out**, paste this body, then select **Execute**:
+Open `http://127.0.0.1:8000/docs`. Expand `POST /ask`, choose **Try it out**, and
+send a question:
 
 ```json
-{"question":"What are the total bootcamp fees?"}
+{"question": "What email address can I use to contact Zaio?"}
 ```
 
-A successful response has status **200**, an answer containing **R 29,950**, and
-`"source": "Page 16"`. The wording may vary. Page numbers are physical PDF pages,
-which sometimes differ from the handbook's printed labels.
+A supported website response has `answer` and a `source` URL. Handbook responses
+use `Student Handbook - Page N`. Unsupported responses use the exact refusal and
+`"source": null`. Missing, blank, non-string or oversized questions return JSON
+with HTTP 422. An unavailable index or model returns HTTP 503.
+`/health` checks the API process. `/ready` loads the index and reports source counts;
+it does not prove that the chat model works.
 
-Try an unsupported question such as `What is the refund policy?`. It should return:
+## How answering works
 
-```json
-{"answer":"I could not find that information in the available knowledge base.","source":null}
-```
+1. Embed the question with the same encoder used for both sources.
+2. Search the combined index for the closest chunks and rerank by keyword coverage, keeping supporting context from the same page.
+3. Give the question and retrieved chunks to the model as untrusted data.
+4. Ask the model for an exact relevant extract and its chunk ID, or a refusal.
+5. Check that the answer is present in that chunk. Build the citation from stored
+   metadata, rather than trusting a URL or page invented by the model. For a course-name question,
+   a reordered name is restored only when its exact words match a full source line.
 
-A blank/missing/invalid question returns **422**. A missing index, unavailable model
-or invalid model response returns **503**. Stop the server with **Ctrl+C**.
+This is an extractive RAG assistant. It chooses a supported extract instead of
+freely paraphrasing. Exact quote checking prevents invented wording, but does not
+prove that a real quote answers the question. Some valid questions can be refused,
+and multi-source synthesis is limited to the selected extract. The handbook is a
+March cohort document, while website content may be newer; specify the source or
+programme when asking about fees or schedules. The demo is local, without public
+API authentication or rate limiting.
 
-## 4. Test the full question list
-
-Use a second terminal while the server is running, or stop the server first.
-The script below calls the same Python assistant directly; the API server is not
-required. Stopping the server avoids loading a second copy of the local model.
+## Tests and recorded answers
 
 ```powershell
-.\.venv\Scripts\python.exe check_answers.py --live --output results/my_results.json
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe check_answers.py --live --output results/my_answers.json
 ```
 
-This runs 17 questions and saves actual answers and source pages. Review them
-against the reference answers. To inspect retrieval without calling the LLM:
+The tests include controlled model responses for API and validation checks and
+real embeddings for handbook retrieval. Keep the authorised handbook in place.
+The live answer script uses the real model. It records the question, retrieved
+sources, generated answer, returned source and basic expected-answer checks.
+Run it with the API stopped to avoid loading the chat model twice.
 
-```powershell
-.\.venv\Scripts\python.exe check_answers.py
-```
+For retrieval alone, omit `--live`. These rows are labelled `NOT_RUN_LLM` when no
+answer was generated. They must not be reported as successful model answers.
+The current capstone evidence is described in `results/test_results.md`. Earlier
+PDF-only evidence is retained under `results/previous_assignment/`.
 
-A retrieval-only run leaves ungenerated answers marked `NOT_RUN_LLM`.
-`results/test_results.md` and `results/test_results.json` contain the recorded
-local-model results from 31 October 2026, for this project.
-Run the commands above to produce your own results.
+For a low-resource retrieval check, `load_data.py --backend tfidf` builds lexical
+vectors instead of neural embeddings. It still stores both sources in FAISS, but
+is not the default capstone configuration. Leave `MIN_SCORE` blank for automatic
+backend thresholds. `TEST_EMBEDDINGS=tfidf` selects this alternative in old tests;
+the neural-only schedule test is then skipped.
 
-## Other configurations
+## n8n
 
-The default uses MiniLM embeddings, FAISS retrieval with keyword reranking, and a
-local Qwen model. Only exact answer extracts present in retrieved chunks are
-accepted. Sentence conditions are retained when an extract stops mid-sentence.
-The model can still choose a wrong fact, so manual answer review matters.
-
-For an existing Ollama installation, set `LLM_PROVIDER=ollama`,
-`LLM_BASE_URL=http://127.0.0.1:11434` and `LLM_MODEL` to your installed model in
-`.env`. For a hosted compatible provider, set `LLM_PROVIDER=compatible`, its `/v1`
-base URL, model ID and private API key. Restart the server after configuration
-changes. Never commit `.env`.
-
-The optional `--backend tfidf` argument to `load_data.py` selects lexical embeddings
-instead of MiniLM. Leave `MIN_SCORE` unset for backend-specific thresholds.
-For tests, `TEST_EMBEDDINGS=tfidf` selects this alternative; the neural-specific
-schedule test is skipped. The normal full test command uses neural embeddings.
+Import `workflow/zaio-rag.json` and follow `workflow/README.md`. The flow receives a
+question through a webhook, calls `POST /ask`, and returns the response to the
+caller. It passes through API validation errors and handles connection failures.
+The export is saved inactive; check the API address before activating your copy.
 
 ## Submission
 
-Include source code, requirements, README, tests and question/source/answer results
-as requested. The PDF contains private course meeting details, so `.gitignore`
-excludes PDFs and generated indexes from public Git commits. After cloning a
-repository, add your authorized handbook at `data/handbook.pdf` and build the index.
-
-The API accepts JSON for the next n8n practical. In n8n, send a POST request to
-`http://127.0.0.1:8000/ask` with a JSON `question`, then read `answer` and `source`.
-If n8n runs in Docker, use the host address reachable from the container instead
-of the container's own `127.0.0.1`.
-
-## Latest file-layout check
-
-After reorganising the files: the 19 quick tests passed. The TF-IDF test run
-passed 54 checks and skipped the one neural-only schedule check. The full command
-in section 2 uses neural embeddings and includes all 55 checks. The recorded
-17-question model run in `results/` is from 31 October 2026.
+Submit the repository link, source ZIP and your own 5–10 minute Loom demonstration.
+Show the crawl/index, both types of source, an unknown question, tests and the n8n
+execution. The recording is a separate student task; a script is not a Loom video.
