@@ -3,7 +3,7 @@ uvicorn==0.52.1
 PyMuPDF==1.26.6
 scikit-learn==1.8.0
 faiss-cpu==1.16.0
-numpy==2.3.5
+numpy==2.3.2
 joblib==1.5.3
 httpx==0.28.1
 python-dotenv==1.2.2
