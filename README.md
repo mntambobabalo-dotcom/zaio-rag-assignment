@@ -134,6 +134,10 @@ API authentication or rate limiting.
 .\.venv\Scripts\python.exe check_answers.py --live --output results/my_answers.json
 ```
 
+Pytest uses `.pytest_tmp/` inside this project for disposable test files. This
+avoids permission problems with shared Windows temporary folders. Pytest clears
+that dedicated directory at the start of each run.
+
 The tests include controlled model responses for API and validation checks and
 real embeddings for handbook retrieval. Keep the authorised handbook in place.
 The live answer script uses the real model. It records the question, retrieved

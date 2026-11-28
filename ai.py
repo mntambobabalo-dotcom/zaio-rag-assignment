@@ -49,7 +49,7 @@ class LLM:
     def __init__(self, provider=None, base_url=None, model=None, api_key=None):
         self.provider = provider or os.getenv('LLM_PROVIDER', 'llama_cpp')
         default_base = 'http://127.0.0.1:11434' if self.provider == 'ollama' else ''
-        self.base_url = (base_url or os.getenv('LLM_BASE_URL', default_base)).rstrip('/')
+        self.base_url = (base_url or os.getenv('LLM_BASE_URL', '')).strip().rstrip('/') or default_base
         default_model = 'qwen2.5-3b-instruct-q4_k_m.gguf' if self.provider == 'llama_cpp' else 'llama3.2:3b'
         self.model = model or os.getenv('LLM_MODEL', default_model)
         self.api_key = api_key if api_key is not None else os.getenv('LLM_API_KEY', '')

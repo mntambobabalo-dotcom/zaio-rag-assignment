@@ -7,3 +7,4 @@ data/index/
 data/*.pdf
 data/website/
 models/
+.pytest_tmp/

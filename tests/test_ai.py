@@ -102,3 +102,14 @@ def test_invalid_model_output(monkeypatch):
 def test_missing_key():
     with pytest.raises(ProviderError):
         LLM(provider='compatible', api_key='', base_url='https://example.test/v1').generate('Fees?', [CHUNK])
+
+
+@pytest.mark.parametrize('configured_url', ['', '   '])
+def test_blank_ollama_url_uses_default(monkeypatch, configured_url):
+    monkeypatch.setenv('LLM_BASE_URL', configured_url)
+    def handler(request):
+        assert str(request.url) == 'http://127.0.0.1:11434/api/chat'
+        return httpx.Response(200, json={'message': {'content': json.dumps(VALID)}})
+    mock_client(monkeypatch, handler)
+    response = LLM(provider='ollama').generate('What are the fees?', [CHUNK])
+    assert response['source'] == 'Student Handbook - Page 16'
