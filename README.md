@@ -146,8 +146,11 @@ Run it with the API stopped to avoid loading the chat model twice.
 
 For retrieval alone, omit `--live`. These rows are labelled `NOT_RUN_LLM` when no
 answer was generated. They must not be reported as successful model answers.
-The current capstone evidence is described in `results/test_results.md`. Earlier
-PDF-only evidence is retained under `results/previous_assignment/`.
+The current suite contains 76 checks. The Windows run supplied on 29 November
+2026 reported all 76 passing; its manual API/n8n verification is recorded in
+`results/windows_verification.md`. `results/test_results.md` links that record
+and preserves the earlier 74-check log and 14-question model evaluation.
+Earlier PDF-only evidence is retained under `results/previous_assignment/`.
 
 For a low-resource retrieval check, `load_data.py --backend tfidf` builds lexical
 vectors instead of neural embeddings. It still stores both sources in FAISS, but

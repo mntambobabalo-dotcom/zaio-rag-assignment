@@ -1,5 +1,14 @@
 # Capstone test results
 
+## Latest Windows verification
+
+The Windows run supplied on 29 November 2026 reported **76 passed**. Its manually
+observed API and n8n responses are recorded in `windows_verification.md`.
+The original raw log below records the earlier 74-check suite; it is retained
+as historical evidence rather than relabelled as the newer run.
+
+## Earlier recorded test run
+
 Run: 2026-11-27T23:49:01.939240+00:00
 
 The unit suite passed 74 checks. It includes test doubles for model transport and
