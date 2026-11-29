@@ -27,7 +27,17 @@ For repeated runs, publish/activate the workflow and use the Production URL
 `{"question": $json.body.question}`. It retains the HTTP status and response body.
 `Return answer` sends that body back, including an API 422 or 503 error when one
 occurs. Connection failures return a JSON message with status 503. The HTTP timeout
-is 120 seconds; a slow computer may need a longer timeout for a cold local model.
+is 1,800,000 ms (30 minutes), allowing a slow local CPU to finish a cold model request.
+This increases the waiting limit, not inference speed. In an already imported
+workflow, open Editor > Ask RAG API > Parameters > Options > Timeout, set
+1800000, then publish the updated workflow. Changing the JSON file alone does
+not update an existing n8n copy.
+
+Send one supported question at a time. A timed-out client can leave the Python
+inference running; repeatedly resending can queue more work. Before a clean retry,
+stop and restart only the Python API to clear any old requests, leaving n8n running.
+First send an unsupported question to confirm the connection without invoking
+the chat model, then send the supported question once and allow it to finish.
 
 Try a handbook question, a website question, an unsupported question and an empty
 question. Save the execution output and show the canvas in your Loom recording.

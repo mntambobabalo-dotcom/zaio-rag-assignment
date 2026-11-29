@@ -28,7 +28,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({question: $json.body.question}) }}",
         "options": {
-          "timeout": 120000,
+          "timeout": 1800000,
           "response": {
             "response": {
               "fullResponse": true,
